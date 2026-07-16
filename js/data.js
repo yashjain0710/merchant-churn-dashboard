@@ -2,7 +2,6 @@ const MerchantData = (function () {
     const STORAGE_KEY = 'churn_dashboard_merchants';
 
     const CATEGORIES = ['Retail', 'Food & Beverage', 'Services', 'E-commerce', 'Healthcare', 'Education'];
-    const REGIONS = ['Northeast', 'Southeast', 'Midwest', 'Southwest', 'West Coast', 'Pacific Northwest'];
 
     const MERCHANT_NAMES = [
         'GreenLeaf Market', 'TechHub Solutions', 'Coastal Coffee Co.', 'Urban Threads',
@@ -27,10 +26,6 @@ const MerchantData = (function () {
         return arr[rand(0, arr.length - 1)];
     }
 
-    function daysAgo(date) {
-        return Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
-    }
-
     function generateRevenueHistory(currentRevenue, trend) {
         const history = [];
         let rev = currentRevenue;
@@ -53,7 +48,6 @@ const MerchantData = (function () {
         const p = profile || {};
         const name = p.name || MERCHANT_NAMES[id % MERCHANT_NAMES.length];
         const category = p.category || pick(CATEGORIES);
-        const region = p.region || pick(REGIONS);
 
         const baseRevenue = p.baseRevenue || rand(5000, 120000);
         const revenueTrend = p.revenueTrend || pick(['stable', 'growing', 'declining']);
@@ -71,17 +65,24 @@ const MerchantData = (function () {
                 ? Math.round(txCount * (1 - randFloat(0.05, 0.2)))
                 : Math.round(txCount * (0.9 + Math.random() * 0.2));
 
-        const daysSinceTx = p.daysSinceTx || (revenueTrend === 'declining' ? rand(14, 90) : rand(0, 30));
+        const daysSinceTx = p.daysSinceTx != null ? p.daysSinceTx : (revenueTrend === 'declining' ? rand(14, 90) : rand(0, 30));
+
+        const refundRate = p.refundRate != null ? p.refundRate :
+            revenueTrend === 'declining' ? randFloat(8, 25) :
+            revenueTrend === 'growing' ? randFloat(0.5, 4) : randFloat(2, 8);
+
+        const customerRating = p.customerRating != null ? p.customerRating :
+            revenueTrend === 'declining' ? randFloat(1.5, 3.2) :
+            revenueTrend === 'growing' ? randFloat(4.2, 5.0) : randFloat(3.3, 4.6);
 
         const joinDate = p.joinDate || new Date(Date.now() - rand(180, 1800) * 86400000);
-        const contractDays = p.contractDays != null ? p.contractDays : rand(-15, 365);
-        const openTickets = p.openTickets != null ? p.openTickets : (revenueTrend === 'declining' ? rand(1, 8) : rand(0, 3));
+        const openTickets = p.openTickets != null ? p.openTickets :
+            revenueTrend === 'declining' ? rand(2, 10) : rand(0, 2);
 
         return {
             id: id,
             name: name,
             category: category,
-            region: region,
             joinDate: joinDate.toISOString().slice(0, 10),
             monthlyRevenue: baseRevenue,
             previousMonthRevenue: prevRevenue,
@@ -89,8 +90,9 @@ const MerchantData = (function () {
             previousMonthTransactions: prevTxCount,
             daysSinceLastTransaction: daysSinceTx,
             averageOrderValue: Math.round(baseRevenue / Math.max(txCount, 1)),
+            refundRate: refundRate,
+            customerRating: customerRating,
             openSupportTickets: openTickets,
-            contractDaysRemaining: contractDays,
             revenueHistory: generateRevenueHistory(baseRevenue, revenueTrend),
             revenueTrend: revenueTrend
         };
@@ -98,17 +100,45 @@ const MerchantData = (function () {
 
     function generateSampleData(count) {
         const merchants = [];
-        const n = count || 25;
+        const n = count || 30;
 
         const profiles = [
-            { name: 'Fading Fashion House', category: 'Retail', baseRevenue: 45000, revenueTrend: 'declining', txCount: 120, daysSinceTx: 42, openTickets: 5, contractDays: 12 },
-            { name: 'Crumbling Crust Pizza', category: 'Food & Beverage', baseRevenue: 28000, revenueTrend: 'declining', txCount: 340, daysSinceTx: 28, openTickets: 3, contractDays: 45 },
-            { name: 'Stagnant Supply Co.', category: 'E-commerce', baseRevenue: 67000, revenueTrend: 'declining', txCount: 89, daysSinceTx: 55, openTickets: 7, contractDays: -5 },
-            { name: 'Withering Wellness Spa', category: 'Healthcare', baseRevenue: 32000, revenueTrend: 'declining', txCount: 60, daysSinceTx: 35, openTickets: 2, contractDays: 20 },
-            { name: 'Silent Sound Studio', category: 'Services', baseRevenue: 18000, revenueTrend: 'declining', txCount: 30, daysSinceTx: 60, openTickets: 4, contractDays: 8 },
-            { name: 'Trending Threads', category: 'Retail', baseRevenue: 89000, revenueTrend: 'growing', txCount: 450, daysSinceTx: 2, openTickets: 0, contractDays: 300 },
-            { name: 'Bloom & Grow Nursery', category: 'Retail', baseRevenue: 55000, revenueTrend: 'growing', txCount: 280, daysSinceTx: 5, openTickets: 1, contractDays: 250 },
-            { name: 'DataPulse Analytics', category: 'E-commerce', baseRevenue: 110000, revenueTrend: 'growing', txCount: 150, daysSinceTx: 1, openTickets: 0, contractDays: 340 },
+            { name: 'ABC Electronics', category: 'Retail', baseRevenue: 12000, revenueTrend: 'stable', txCount: 420, daysSinceTx: 0, refundRate: 2.1, customerRating: 4.8, openTickets: 0 },
+            { name: 'XYZ Fashion', category: 'Retail', baseRevenue: 8000, revenueTrend: 'stable', txCount: 210, daysSinceTx: 3, refundRate: 3.5, customerRating: 4.2, openTickets: 1 },
+            { name: 'Coffee Hub', category: 'Food & Beverage', baseRevenue: 7000, revenueTrend: 'stable', txCount: 180, daysSinceTx: 2, refundRate: 1.8, customerRating: 4.5, openTickets: 0 },
+
+            { name: 'FreshBite Cafe', category: 'Food & Beverage', baseRevenue: 5500, revenueTrend: 'growing', txCount: 320, daysSinceTx: 1, refundRate: 1.2, customerRating: 4.7, openTickets: 0 },
+            { name: 'Trending Threads', category: 'Retail', baseRevenue: 89000, revenueTrend: 'growing', txCount: 450, daysSinceTx: 2, refundRate: 2.0, customerRating: 4.9, openTickets: 0 },
+            { name: 'Bloom & Grow Nursery', category: 'Retail', baseRevenue: 55000, revenueTrend: 'growing', txCount: 280, daysSinceTx: 5, refundRate: 1.5, customerRating: 4.6, openTickets: 1 },
+            { name: 'DataPulse Analytics', category: 'E-commerce', baseRevenue: 110000, revenueTrend: 'growing', txCount: 150, daysSinceTx: 1, refundRate: 0.8, customerRating: 4.9, openTickets: 0 },
+
+            { name: 'Crumbling Crust Pizza', category: 'Food & Beverage', baseRevenue: 28000, revenueTrend: 'declining', txCount: 340, daysSinceTx: 28, refundRate: 12.5, customerRating: 2.8, openTickets: 4 },
+            { name: 'Fading Fashion House', category: 'Retail', baseRevenue: 45000, revenueTrend: 'declining', txCount: 120, daysSinceTx: 42, refundRate: 15.0, customerRating: 2.1, openTickets: 6 },
+            { name: 'Stagnant Supply Co.', category: 'E-commerce', baseRevenue: 67000, revenueTrend: 'declining', txCount: 89, daysSinceTx: 55, refundRate: 18.0, customerRating: 1.8, openTickets: 8 },
+            { name: 'Withering Wellness Spa', category: 'Healthcare', baseRevenue: 32000, revenueTrend: 'declining', txCount: 60, daysSinceTx: 35, refundRate: 10.0, customerRating: 2.5, openTickets: 3 },
+            { name: 'Silent Sound Studio', category: 'Services', baseRevenue: 18000, revenueTrend: 'declining', txCount: 30, daysSinceTx: 60, refundRate: 20.0, customerRating: 2.0, openTickets: 7 },
+
+            { name: 'Lucky Leaf Grocery', category: 'Retail', baseRevenue: 22000, revenueTrend: 'stable', txCount: 380, daysSinceTx: 4, refundRate: 3.0, customerRating: 4.0, openTickets: 1 },
+            { name: 'Bright Spark Electronics', category: 'E-commerce', baseRevenue: 45000, revenueTrend: 'stable', txCount: 190, daysSinceTx: 1, refundRate: 4.5, customerRating: 3.8, openTickets: 2 },
+            { name: 'Happy Paws Pet Store', category: 'Retail', baseRevenue: 15000, revenueTrend: 'stable', txCount: 260, daysSinceTx: 6, refundRate: 2.5, customerRating: 4.3, openTickets: 0 },
+            { name: 'Zen Yoga Studio', category: 'Healthcare', baseRevenue: 9000, revenueTrend: 'stable', txCount: 110, daysSinceTx: 8, refundRate: 5.0, customerRating: 3.9, openTickets: 1 },
+            { name: 'Quick Mart Convenience', category: 'Retail', baseRevenue: 18000, revenueTrend: 'stable', txCount: 520, daysSinceTx: 1, refundRate: 1.5, customerRating: 4.1, openTickets: 0 },
+            { name: 'Sunrise Bakery', category: 'Food & Beverage', baseRevenue: 11000, revenueTrend: 'stable', txCount: 290, daysSinceTx: 3, refundRate: 2.8, customerRating: 4.4, openTickets: 1 },
+
+            { name: 'Golden Grill Restaurant', category: 'Food & Beverage', baseRevenue: 35000, revenueTrend: 'stable', txCount: 500, daysSinceTx: 2, refundRate: 4.0, customerRating: 4.0, openTickets: 2 },
+            { name: 'Ocean Breeze Surf Shop', category: 'Retail', baseRevenue: 20000, revenueTrend: 'stable', txCount: 150, daysSinceTx: 7, refundRate: 6.0, customerRating: 3.5, openTickets: 2 },
+            { name: 'Thunder Gym', category: 'Healthcare', baseRevenue: 40000, revenueTrend: 'stable', txCount: 600, daysSinceTx: 1, refundRate: 3.0, customerRating: 4.3, openTickets: 1 },
+            { name: 'City Cuts Salon', category: 'Services', baseRevenue: 14000, revenueTrend: 'stable', txCount: 200, daysSinceTx: 5, refundRate: 2.0, customerRating: 4.1, openTickets: 0 },
+
+            { name: 'Neon Nails Spa', category: 'Services', baseRevenue: 6000, revenueTrend: 'growing', txCount: 140, daysSinceTx: 2, refundRate: 1.0, customerRating: 4.8, openTickets: 0 },
+            { name: 'CloudNine Software', category: 'E-commerce', baseRevenue: 200000, revenueTrend: 'growing', txCount: 80, daysSinceTx: 1, refundRate: 0.5, customerRating: 4.9, openTickets: 0 },
+            { name: 'Maple Deli', category: 'Food & Beverage', baseRevenue: 8500, revenueTrend: 'growing', txCount: 170, daysSinceTx: 3, refundRate: 2.2, customerRating: 4.4, openTickets: 1 },
+
+            { name: 'Vintage Vault', category: 'Retail', baseRevenue: 16000, revenueTrend: 'declining', txCount: 95, daysSinceTx: 18, refundRate: 9.0, customerRating: 3.0, openTickets: 3 },
+            { name: 'QuickFix Mechanics', category: 'Services', baseRevenue: 25000, revenueTrend: 'declining', txCount: 75, daysSinceTx: 25, refundRate: 7.5, customerRating: 3.2, openTickets: 2 },
+            { name: 'Pixel Perfect Design', category: 'Services', baseRevenue: 38000, revenueTrend: 'declining', txCount: 45, daysSinceTx: 20, refundRate: 11.0, customerRating: 2.7, openTickets: 5 },
+            { name: 'Spice Route Kitchen', category: 'Food & Beverage', baseRevenue: 22000, revenueTrend: 'declining', txCount: 160, daysSinceTx: 15, refundRate: 8.5, customerRating: 3.1, openTickets: 3 },
+            { name: 'Green Valley Health', category: 'Healthcare', baseRevenue: 50000, revenueTrend: 'declining', txCount: 100, daysSinceTx: 30, refundRate: 14.0, customerRating: 2.3, openTickets: 6 }
         ];
 
         for (let i = 0; i < Math.min(profiles.length, n); i++) {

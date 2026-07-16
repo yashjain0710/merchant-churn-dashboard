@@ -113,14 +113,15 @@ const Charts = (function () {
         const high = merchants.filter(m => m.riskTier === 'high');
         const low = merchants.filter(m => m.riskTier === 'low');
 
-        const signalKeys = ['revenueDecline', 'transactionDrop', 'inactivity', 'supportTickets', 'contractRisk'];
-        const signalLabels = ['Revenue Decline', 'Txn Drop', 'Inactivity', 'Support Tickets', 'Contract Risk'];
+        const signalKeys = ['revenueDrop', 'transactionDrop', 'inactivity', 'refundRate', 'lowRating'];
+        const signalLabels = ['Revenue Decline', 'Txn Drop', 'Inactivity', 'Refunds', 'Rating'];
+        const maxPoints = [25, 25, 20, 15, 15];
 
         function avgSignals(group) {
-            if (group.length === 0) return signalKeys.map(() => 0);
-            return signalKeys.map(key =>
-                Math.round(group.reduce((sum, m) => sum + m.riskSignals[key], 0) / group.length)
-            );
+            if (group.length === 0) return signalKeys.map(function () { return 0; });
+            return signalKeys.map(function (key, i) {
+                return Math.round(group.reduce(function (sum, m) { return sum + m.riskSignals[key]; }, 0) / group.length / maxPoints[i] * 100);
+            });
         }
 
         radarChart = new Chart(ctx, {

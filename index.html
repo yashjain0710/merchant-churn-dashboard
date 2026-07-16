@@ -57,7 +57,7 @@
                 </div>
             </div>
             <div class="chart-card">
-                <h3>Risk Score Breakdown</h3>
+                <h3>Signal Comparison</h3>
                 <div class="chart-container">
                     <canvas id="signalRadar"></canvas>
                 </div>
@@ -77,22 +77,26 @@
         </section>
 
         <section class="table-section">
-            <table class="merchant-table">
-                <thead>
-                    <tr>
-                        <th data-sort="name">Merchant <span class="sort-arrow"></span></th>
-                        <th data-sort="category">Category <span class="sort-arrow"></span></th>
-                        <th data-sort="monthlyRevenue">Revenue <span class="sort-arrow"></span></th>
-                        <th data-sort="revenueChange">Rev. Change <span class="sort-arrow"></span></th>
-                        <th data-sort="transactionCount">Transactions <span class="sort-arrow"></span></th>
-                        <th data-sort="daysSinceLastTxn">Days Inactive <span class="sort-arrow"></span></th>
-                        <th data-sort="riskScore">Risk Score <span class="sort-arrow"></span></th>
-                        <th data-sort="riskTier">Risk Tier <span class="sort-arrow"></span></th>
-                    </tr>
-                </thead>
-                <tbody id="merchantTableBody">
-                </tbody>
-            </table>
+            <div class="table-scroll">
+                <table class="merchant-table">
+                    <thead>
+                        <tr>
+                            <th data-sort="name">Merchant <span class="sort-arrow"></span></th>
+                            <th data-sort="category">Category <span class="sort-arrow"></span></th>
+                            <th data-sort="monthlyRevenue">Revenue <span class="sort-arrow"></span></th>
+                            <th data-sort="revenueChange">Rev. Change <span class="sort-arrow"></span></th>
+                            <th data-sort="transactionCount">Transactions <span class="sort-arrow"></span></th>
+                            <th data-sort="daysSinceLastTransaction">Last Active <span class="sort-arrow"></span></th>
+                            <th data-sort="refundRate">Refund % <span class="sort-arrow"></span></th>
+                            <th data-sort="customerRating">Rating <span class="sort-arrow"></span></th>
+                            <th data-sort="riskScore">Risk Score <span class="sort-arrow"></span></th>
+                            <th data-sort="riskTier">Risk Tier <span class="sort-arrow"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="merchantTableBody">
+                    </tbody>
+                </table>
+            </div>
             <div class="empty-state" id="emptyState" style="display:none;">
                 <p>No merchants found. Click <strong>Generate Sample Data</strong> to get started, or <strong>Import</strong> a JSON file.</p>
             </div>
@@ -106,9 +110,7 @@
             <div class="detail-body">
                 <div class="detail-info">
                     <div class="detail-field"><span class="field-label">Category:</span> <span id="detailCategory"></span></div>
-                    <div class="detail-field"><span class="field-label">Region:</span> <span id="detailRegion"></span></div>
                     <div class="detail-field"><span class="field-label">Joined:</span> <span id="detailJoinDate"></span></div>
-                    <div class="detail-field"><span class="field-label">Contract Ends:</span> <span id="detailContract"></span></div>
                     <div class="detail-field"><span class="field-label">Open Tickets:</span> <span id="detailTickets"></span></div>
                 </div>
                 <div class="detail-metrics">
@@ -121,12 +123,12 @@
                         <div class="metric-label">Transactions</div>
                     </div>
                     <div class="detail-metric">
-                        <div class="metric-value" id="detailAOV">$0</div>
-                        <div class="metric-label">Avg Order Value</div>
+                        <div class="metric-value" id="detailRefundRate">0%</div>
+                        <div class="metric-label">Refund Rate</div>
                     </div>
                     <div class="detail-metric">
-                        <div class="metric-value" id="detailInactive">0</div>
-                        <div class="metric-label">Days Inactive</div>
+                        <div class="metric-value" id="detailRating">0</div>
+                        <div class="metric-label">Customer Rating</div>
                     </div>
                 </div>
                 <div class="detail-scoring">

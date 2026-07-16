@@ -1,77 +1,110 @@
 const ChurnScoring = (function () {
 
-    const WEIGHTS = {
-        revenueDecline: 0.25,
-        transactionDrop: 0.25,
-        inactivity: 0.20,
-        supportTickets: 0.15,
-        contractRisk: 0.15
+    // Rule-based scoring: each signal adds points to a 0-100 scale.
+    // Thresholds and points are designed to be easy to explain and adjust.
+    //
+    // WHY THESE WEIGHTS:
+    // - Revenue drop (25pts): Direct financial signal. A merchant earning
+    //   less month-over-month is actively disengaging. But revenue alone
+    //   is noisy (seasonality, one-time orders), so it caps at 25.
+    // - Transaction frequency (25pts): Count of transactions measures
+    //   platform engagement directly. Revenue can drop while frequency
+    //   stays high (cheaper products), so both signals are needed.
+    // - Inactivity (20pts): Days since last transaction is the strongest
+    //   silence signal. A merchant who hasn't transacted in 30+ days is
+    //   almost certainly churning.
+    // - Refund rate (15pts): High refunds indicate product/service quality
+    //   issues or merchant dissatisfaction. A merchant with 15%+ refunds
+    //   is losing money on your platform.
+    // - Customer rating (15pts): Low ratings (below 3.5) indicate merchant
+    //   frustration with the platform or its tools. Ratings reflect
+    //   subjective experience that numbers alone miss.
+
+    const SIGNALS = {
+        revenueDrop: {
+            label: 'Revenue Decline',
+            maxPoints: 25,
+            evaluate: function (merchant) {
+                if (merchant.previousMonthRevenue <= 0) return 0;
+                const dropPct = (merchant.previousMonthRevenue - merchant.monthlyRevenue) / merchant.previousMonthRevenue * 100;
+                if (dropPct <= 10) return 0;
+                if (dropPct <= 20) return 5;
+                if (dropPct <= 30) return 10;
+                if (dropPct <= 40) return 15;
+                if (dropPct <= 50) return 20;
+                return 25;
+            }
+        },
+        transactionDrop: {
+            label: 'Transaction Drop',
+            maxPoints: 25,
+            evaluate: function (merchant) {
+                if (merchant.previousMonthTransactions <= 0) return 0;
+                const dropPct = (merchant.previousMonthTransactions - merchant.transactionCount) / merchant.previousMonthTransactions * 100;
+                if (dropPct <= 10) return 0;
+                if (dropPct <= 20) return 5;
+                if (dropPct <= 30) return 10;
+                if (dropPct <= 40) return 15;
+                if (dropPct <= 50) return 20;
+                return 25;
+            }
+        },
+        inactivity: {
+            label: 'Inactivity',
+            maxPoints: 20,
+            evaluate: function (merchant) {
+                const days = merchant.daysSinceLastTransaction;
+                if (days <= 3) return 0;
+                if (days <= 7) return 5;
+                if (days <= 14) return 10;
+                if (days <= 21) return 13;
+                if (days <= 30) return 16;
+                return 20;
+            }
+        },
+        refundRate: {
+            label: 'High Refund Rate',
+            maxPoints: 15,
+            evaluate: function (merchant) {
+                const rate = merchant.refundRate;
+                if (rate <= 3) return 0;
+                if (rate <= 5) return 3;
+                if (rate <= 8) return 6;
+                if (rate <= 10) return 9;
+                if (rate <= 15) return 12;
+                return 15;
+            }
+        },
+        lowRating: {
+            label: 'Low Customer Rating',
+            maxPoints: 15,
+            evaluate: function (merchant) {
+                const rating = merchant.customerRating;
+                if (rating >= 4.5) return 0;
+                if (rating >= 4.0) return 0;
+                if (rating >= 3.5) return 3;
+                if (rating >= 3.0) return 7;
+                if (rating >= 2.5) return 11;
+                return 15;
+            }
+        }
     };
 
-    function clamp(val, min, max) {
-        return Math.max(min, Math.min(max, val));
-    }
-
-    function scoreRevenueDecline(current, previous) {
-        if (previous <= 0) return current <= 0 ? 0 : 100;
-        const change = (previous - current) / previous;
-        if (change <= 0) return 0;
-        return clamp(Math.round(change * 200), 0, 100);
-    }
-
-    function scoreTransactionDrop(current, previous) {
-        if (previous <= 0) return current <= 0 ? 0 : 100;
-        const change = (previous - current) / previous;
-        if (change <= 0) return 0;
-        return clamp(Math.round(change * 200), 0, 100);
-    }
-
-    function scoreInactivity(daysSinceLastTx) {
-        if (daysSinceLastTx <= 3) return 0;
-        if (daysSinceLastTx <= 7) return 15;
-        if (daysSinceLastTx <= 14) return 35;
-        if (daysSinceLastTx <= 30) return 60;
-        if (daysSinceLastTx <= 60) return 85;
-        return 100;
-    }
-
-    function scoreSupportTickets(tickets) {
-        if (tickets === 0) return 0;
-        if (tickets === 1) return 20;
-        if (tickets === 2) return 35;
-        if (tickets <= 4) return 60;
-        if (tickets <= 6) return 80;
-        return 100;
-    }
-
-    function scoreContractRisk(daysRemaining) {
-        if (daysRemaining < 0) return 100;
-        if (daysRemaining <= 7) return 95;
-        if (daysRemaining <= 14) return 80;
-        if (daysRemaining <= 30) return 60;
-        if (daysRemaining <= 60) return 30;
-        if (daysRemaining <= 90) return 15;
-        return 0;
-    }
-
     function calculateScore(merchant) {
-        const signals = {
-            revenueDecline: scoreRevenueDecline(merchant.monthlyRevenue, merchant.previousMonthRevenue),
-            transactionDrop: scoreTransactionDrop(merchant.transactionCount, merchant.previousMonthTransactions),
-            inactivity: scoreInactivity(merchant.daysSinceLastTransaction),
-            supportTickets: scoreSupportTickets(merchant.openSupportTickets),
-            contractRisk: scoreContractRisk(merchant.contractDaysRemaining)
-        };
-
+        const signals = {};
         let totalScore = 0;
-        for (const [key, weight] of Object.entries(WEIGHTS)) {
-            totalScore += signals[key] * weight;
+
+        for (const [key, signal] of Object.entries(SIGNALS)) {
+            const points = signal.evaluate(merchant);
+            signals[key] = points;
+            totalScore += points;
         }
-        totalScore = Math.round(clamp(totalScore, 0, 100));
+
+        totalScore = Math.min(totalScore, 100);
 
         let tier;
-        if (totalScore >= 70) tier = 'high';
-        else if (totalScore >= 40) tier = 'medium';
+        if (totalScore >= 61) tier = 'high';
+        else if (totalScore >= 31) tier = 'medium';
         else tier = 'low';
 
         return {
@@ -81,81 +114,60 @@ const ChurnScoring = (function () {
         };
     }
 
-    function getRecommendation(tier, merchant) {
-        const revChange = merchant.previousMonthRevenue > 0
-            ? Math.round((1 - merchant.monthlyRevenue / merchant.previousMonthRevenue) * 100)
-            : 0;
-
+    function getRecommendation(tier, merchant, signals) {
         if (tier === 'high') {
-            const actions = [];
-            actions.push('Urgent: Schedule an account review call within 48 hours.');
-            if (merchant.daysSinceLastTransaction > 30) {
-                actions.push(`Merchant has been inactive for ${merchant.daysSinceLastTransaction} days. Reach out immediately to understand the situation and address any blockers.`);
+            const actions = ['Personal phone call within 48 hours to understand the situation.'];
+            if (merchant.daysSinceLastTransaction > 14) {
+                actions.push('Merchant inactive for ' + merchant.daysSinceLastTransaction + ' days. Identify blockers causing disengagement.');
             }
-            if (merchant.contractDaysRemaining <= 30 && merchant.contractDaysRemaining >= 0) {
-                actions.push(`Contract expires in ${merchant.contractDaysRemaining} days. Prepare a retention offer with preferred pricing to secure renewal.`);
+            if (signals.refundRate >= 9) {
+                actions.push('High refund rate (' + merchant.refundRate + '%). Investigate product quality or fulfillment issues.');
             }
-            if (merchant.contractDaysRemaining < 0) {
-                actions.push('Contract has expired. Initiate win-back campaign with special reactivation incentives.');
+            if (signals.lowRating >= 7) {
+                actions.push('Low customer rating (' + merchant.customerRating + '/5). Schedule feedback call to address complaints.');
             }
-            if (revChange > 20) {
-                actions.push(`Revenue dropped ${revChange}% month-over-month. Investigate root cause — inventory issues, competitor switch, or service dissatisfaction.`);
-            }
-            if (merchant.openSupportTickets > 3) {
-                actions.push(`${merchant.openSupportTickets} open support tickets. Escalate to account manager for immediate resolution.`);
-            }
-            actions.push('Assign dedicated account manager for hands-on support and weekly check-ins.');
-            return actions.join('\n\n');
+            actions.push('Offer fee reduction or promotional credits to rebuild trust.');
+            actions.push('Schedule an in-person or video meeting to create a recovery plan.');
+            return actions.join('\n');
         }
 
         if (tier === 'medium') {
-            const actions = [];
-            actions.push('Schedule a proactive check-in call within the next 2 weeks.');
-            if (revChange > 10) {
-                actions.push(`Revenue declined ${revChange}%. Send a personalized email with a retention incentive or loyalty discount.`);
+            const actions = ['Send a personalized check-in email this week.'];
+            if (merchant.daysSinceLastTransaction > 7) {
+                actions.push('Last activity was ' + merchant.daysSinceLastTransaction + ' days ago. Offer marketing credits to re-engage.');
             }
-            if (merchant.daysSinceLastTransaction > 14) {
-                actions.push(`Last activity was ${merchant.daysSinceLastTransaction} days ago. Send a re-engagement campaign highlighting new features or promotions.`);
+            if (signals.refundRate >= 6) {
+                actions.push('Refund rate at ' + merchant.refundRate + '%. Share best practices for reducing returns.');
             }
-            if (merchant.contractDaysRemaining <= 60 && merchant.contractDaysRemaining > 30) {
-                actions.push(`Contract renewal in ${merchant.contractDaysRemaining} days. Start early renewal discussions with value proposition materials.`);
-            }
-            if (merchant.openSupportTickets > 0) {
-                actions.push(`Resolve ${merchant.openSupportTickets} open support ticket(s) proactively before they escalate.`);
-            }
-            actions.push('Add to targeted email nurture sequence with industry-specific content.');
-            return actions.join('\n\n');
+            actions.push('Monitor transaction activity over the next 2 weeks.');
+            actions.push('Include in next promotional campaign or discount offer.');
+            return actions.join('\n');
         }
 
-        const actions = [];
-        actions.push('Continue standard engagement. Monitor monthly for any changes.');
-        if (merchant.monthlyRevenue > 80000) {
-            actions.push('High-value merchant — consider enrollment in VIP/loyalty program for enhanced retention.');
+        const actions = ['Continue monitoring. No immediate action needed.'];
+        if (merchant.monthlyRevenue > 50000) {
+            actions.push('High-value merchant. Consider enrolling in premium support tier.');
         }
-        actions.push('Include in monthly newsletter and quarterly business review invitations.');
-        if (merchant.contractDaysRemaining > 90 && merchant.contractDaysRemaining <= 180) {
-            actions.push(`Contract renewal in ${merchant.contractDaysRemaining} days. Set a reminder to begin renewal process 60 days before expiry.`);
-        }
-        return actions.join('\n\n');
+        actions.push('Include in regular newsletter and quarterly reviews.');
+        return actions.join('\n');
     }
 
     function scoreAll(merchants) {
-        return merchants.map(m => {
+        return merchants.map(function (m) {
             const scoring = calculateScore(m);
-            return {
-                ...m,
+            return Object.assign({}, m, {
                 riskScore: scoring.score,
                 riskTier: scoring.tier,
                 riskSignals: scoring.signals,
-                recommendation: getRecommendation(scoring.tier, m)
-            };
+                recommendation: getRecommendation(scoring.tier, m, scoring.signals)
+            });
         });
     }
 
     return {
-        calculateScore,
-        getRecommendation,
-        scoreAll,
-        WEIGHTS
+        calculateScore: calculateScore,
+        getRecommendation: getRecommendation,
+        scoreAll: scoreAll,
+        SIGNALS: SIGNALS
     };
 })();
