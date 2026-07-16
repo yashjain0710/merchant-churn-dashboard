@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merchant Churn Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-left">
+                <h1>Merchant Churn Dashboard</h1>
+                <span class="header-date" id="currentDate"></span>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" id="btnExport" title="Export data as JSON">Export</button>
+                <label class="btn btn-secondary" title="Import data from JSON" style="margin:0">
+                    Import
+                    <input type="file" id="fileImport" accept=".json" hidden>
+                </label>
+                <button class="btn btn-primary" id="btnGenerate">Generate Sample Data</button>
+            </div>
+        </header>
+
+        <section class="stats-row">
+            <div class="stat-card stat-total">
+                <div class="stat-value" id="statTotal">0</div>
+                <div class="stat-label">Total Merchants</div>
+            </div>
+            <div class="stat-card stat-high">
+                <div class="stat-value" id="statHigh">0</div>
+                <div class="stat-label">High Risk</div>
+            </div>
+            <div class="stat-card stat-medium">
+                <div class="stat-value" id="statMedium">0</div>
+                <div class="stat-label">Medium Risk</div>
+            </div>
+            <div class="stat-card stat-low">
+                <div class="stat-value" id="statLow">0</div>
+                <div class="stat-label">Low Risk</div>
+            </div>
+        </section>
+
+        <section class="charts-row">
+            <div class="chart-card">
+                <h3>Risk Distribution</h3>
+                <div class="chart-container">
+                    <canvas id="riskDonut"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3>Revenue by Risk Tier</h3>
+                <div class="chart-container">
+                    <canvas id="revenueBar"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3>Risk Score Breakdown</h3>
+                <div class="chart-container">
+                    <canvas id="signalRadar"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="controls-row">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search merchants...">
+            </div>
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="high">High Risk</button>
+                <button class="filter-btn" data-filter="medium">Medium Risk</button>
+                <button class="filter-btn" data-filter="low">Low Risk</button>
+            </div>
+        </section>
+
+        <section class="table-section">
+            <table class="merchant-table">
+                <thead>
+                    <tr>
+                        <th data-sort="name">Merchant <span class="sort-arrow"></span></th>
+                        <th data-sort="category">Category <span class="sort-arrow"></span></th>
+                        <th data-sort="monthlyRevenue">Revenue <span class="sort-arrow"></span></th>
+                        <th data-sort="revenueChange">Rev. Change <span class="sort-arrow"></span></th>
+                        <th data-sort="transactionCount">Transactions <span class="sort-arrow"></span></th>
+                        <th data-sort="daysSinceLastTxn">Days Inactive <span class="sort-arrow"></span></th>
+                        <th data-sort="riskScore">Risk Score <span class="sort-arrow"></span></th>
+                        <th data-sort="riskTier">Risk Tier <span class="sort-arrow"></span></th>
+                    </tr>
+                </thead>
+                <tbody id="merchantTableBody">
+                </tbody>
+            </table>
+            <div class="empty-state" id="emptyState" style="display:none;">
+                <p>No merchants found. Click <strong>Generate Sample Data</strong> to get started, or <strong>Import</strong> a JSON file.</p>
+            </div>
+        </section>
+
+        <div class="detail-panel" id="detailPanel" style="display:none;">
+            <div class="detail-header">
+                <h2 id="detailName"></h2>
+                <button class="detail-close" id="detailClose">&times;</button>
+            </div>
+            <div class="detail-body">
+                <div class="detail-info">
+                    <div class="detail-field"><span class="field-label">Category:</span> <span id="detailCategory"></span></div>
+                    <div class="detail-field"><span class="field-label">Region:</span> <span id="detailRegion"></span></div>
+                    <div class="detail-field"><span class="field-label">Joined:</span> <span id="detailJoinDate"></span></div>
+                    <div class="detail-field"><span class="field-label">Contract Ends:</span> <span id="detailContract"></span></div>
+                    <div class="detail-field"><span class="field-label">Open Tickets:</span> <span id="detailTickets"></span></div>
+                </div>
+                <div class="detail-metrics">
+                    <div class="detail-metric">
+                        <div class="metric-value" id="detailRevenue">$0</div>
+                        <div class="metric-label">Monthly Revenue</div>
+                    </div>
+                    <div class="detail-metric">
+                        <div class="metric-value" id="detailTransactions">0</div>
+                        <div class="metric-label">Transactions</div>
+                    </div>
+                    <div class="detail-metric">
+                        <div class="metric-value" id="detailAOV">$0</div>
+                        <div class="metric-label">Avg Order Value</div>
+                    </div>
+                    <div class="detail-metric">
+                        <div class="metric-value" id="detailInactive">0</div>
+                        <div class="metric-label">Days Inactive</div>
+                    </div>
+                </div>
+                <div class="detail-scoring">
+                    <h3>Risk Score Breakdown</h3>
+                    <div class="score-breakdown" id="detailBreakdown"></div>
+                    <div class="score-bar-container">
+                        <div class="score-bar-label">Overall Risk Score</div>
+                        <div class="score-bar">
+                            <div class="score-bar-fill" id="detailScoreBar"></div>
+                        </div>
+                        <div class="score-bar-value" id="detailScoreValue">0/100</div>
+                    </div>
+                </div>
+                <div class="detail-action">
+                    <h3>Recommended Next Step</h3>
+                    <div class="action-card" id="detailAction"></div>
+                </div>
+                <div class="detail-chart">
+                    <h3>Revenue Trend (6 Months)</h3>
+                    <canvas id="detailRevenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/scoring.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
